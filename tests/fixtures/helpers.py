@@ -4,9 +4,10 @@
 """
 
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from astrbot.core.message.components import BaseMessageComponent
@@ -45,6 +46,7 @@ def make_platform_config(platform_type: str, **kwargs) -> dict:
             "telegram_token": "test_token_123",
             "telegram_api_base_url": "https://api.telegram.org/bot",
             "telegram_file_base_url": "https://api.telegram.org/file/bot",
+            "telegram_proxy": "",
             "telegram_command_register": True,
             "telegram_command_auto_refresh": True,
             "telegram_command_register_interval": 300,

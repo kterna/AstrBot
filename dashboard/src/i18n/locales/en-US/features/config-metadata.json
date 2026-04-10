@@ -556,9 +556,13 @@
         "description": "Telegram Polling Restart Delay",
         "hint": "Waiting time in seconds when the polling loop needs to restart after unexpected exits. Defaults to 5s."
       },
+      "telegram_proxy": {
+        "description": "Telegram Proxy URL",
+        "hint": "Optional proxy URL: http://ip:port"
+      },
       "telegram_token": {
         "description": "Bot Token",
-        "hint": "If you are in mainland China, set a proxy or change api_base in Other Settings."
+        "hint": "If you are in mainland China, set a proxy in Other Settings, configure `telegram_proxy`, or change api_base."
       },
       "mattermost_url": {
         "description": "Mattermost URL",

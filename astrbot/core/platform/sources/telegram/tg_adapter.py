@@ -66,6 +66,7 @@ class TelegramPlatformAdapter(Platform):
             file_base_url = "https://api.telegram.org/file/bot"
 
         self.base_url = base_url
+        proxy = self.config.get("telegram_proxy") or None
 
         self.enable_command_register = self.config.get(
             "telegram_command_register",
@@ -77,13 +78,15 @@ class TelegramPlatformAdapter(Platform):
         )
         self.last_command_hash = None
 
-        self.application = (
+        builder = (
             ApplicationBuilder()
             .token(self.config["telegram_token"])
             .base_url(base_url)
             .base_file_url(file_base_url)
-            .build()
         )
+        if proxy:
+            builder = builder.proxy(proxy).get_updates_proxy(proxy)
+        self.application = builder.build()
         message_handler = TelegramMessageHandler(
             filters=filters.ALL,  # receive all messages
             callback=self.message_handler,

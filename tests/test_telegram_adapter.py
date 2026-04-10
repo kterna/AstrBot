@@ -16,13 +16,8 @@ from tests.fixtures.mocks.telegram import create_mock_telegram_modules
 _TELEGRAM_PLATFORM_ADAPTER = None
 
 
-def _load_telegram_adapter():
-    global _TELEGRAM_PLATFORM_ADAPTER
-    if _TELEGRAM_PLATFORM_ADAPTER is not None:
-        return _TELEGRAM_PLATFORM_ADAPTER
-
-    mocks = create_mock_telegram_modules()
-    patched_modules = {
+def _build_patched_telegram_modules(mocks: dict) -> dict:
+    return {
         "telegram": mocks["telegram"],
         "telegram.constants": mocks["telegram"].constants,
         "telegram.error": mocks["telegram"].error,
@@ -33,11 +28,35 @@ def _load_telegram_adapter():
         "apscheduler.schedulers.asyncio": mocks["apscheduler"].schedulers.asyncio,
         "apscheduler.schedulers.background": mocks["apscheduler"].schedulers.background,
     }
-    with patch.dict(sys.modules, patched_modules):
+
+
+def _load_telegram_adapter():
+    global _TELEGRAM_PLATFORM_ADAPTER
+    if _TELEGRAM_PLATFORM_ADAPTER is not None:
+        return _TELEGRAM_PLATFORM_ADAPTER
+
+    mocks = create_mock_telegram_modules()
+    with patch.dict(sys.modules, _build_patched_telegram_modules(mocks)):
         sys.modules.pop("astrbot.core.platform.sources.telegram.tg_adapter", None)
-        module = importlib.import_module("astrbot.core.platform.sources.telegram.tg_adapter")
+        module = importlib.import_module(
+            "astrbot.core.platform.sources.telegram.tg_adapter"
+        )
         _TELEGRAM_PLATFORM_ADAPTER = module.TelegramPlatformAdapter
         return _TELEGRAM_PLATFORM_ADAPTER
+
+
+def _load_telegram_adapter_fresh():
+    from astrbot.core.platform.register import platform_cls_map, platform_registry
+
+    mocks = create_mock_telegram_modules()
+    with patch.dict(sys.modules, _build_patched_telegram_modules(mocks)):
+        sys.modules.pop("astrbot.core.platform.sources.telegram.tg_adapter", None)
+        platform_cls_map.pop("telegram", None)
+        platform_registry[:] = [pm for pm in platform_registry if pm.name != "telegram"]
+        module = importlib.import_module(
+            "astrbot.core.platform.sources.telegram.tg_adapter"
+        )
+        return module.TelegramPlatformAdapter, mocks
 
 
 def _build_context() -> MagicMock:
@@ -71,8 +90,7 @@ async def test_telegram_document_caption_populates_message_text_and_plain():
     assert result.message_str == "@alice 请总结这份文档"
     assert any(isinstance(component, Comp.File) for component in result.message)
     assert any(
-        isinstance(component, Comp.Plain)
-        and component.text == "@alice 请总结这份文档"
+        isinstance(component, Comp.Plain) and component.text == "@alice 请总结这份文档"
         for component in result.message
     )
     assert any(
@@ -140,3 +158,49 @@ async def test_telegram_voice_message_creates_record_component(tmp_path):
     assert result.message[0].file == str(wav_path)
     assert result.message[0].path == str(wav_path)
     assert result.message[0].url == str(wav_path)
+
+
+def test_telegram_adapter_uses_platform_proxy_for_all_requests():
+    TelegramPlatformAdapter, mocks = _load_telegram_adapter_fresh()
+    builder = MagicMock()
+    builder.token.return_value = builder
+    builder.base_url.return_value = builder
+    builder.base_file_url.return_value = builder
+    builder.proxy.return_value = builder
+    builder.get_updates_proxy.return_value = builder
+    builder.build.return_value = MagicMock(
+        bot=MagicMock(base_url="https://api.telegram.org/bot")
+    )
+    mocks["telegram.ext"].ApplicationBuilder.return_value = builder
+
+    TelegramPlatformAdapter(
+        make_platform_config("telegram", telegram_proxy="http://127.0.0.1:7890"),
+        {},
+        asyncio.Queue(),
+    )
+
+    builder.proxy.assert_called_once_with("http://127.0.0.1:7890")
+    builder.get_updates_proxy.assert_called_once_with("http://127.0.0.1:7890")
+
+
+def test_telegram_adapter_skips_proxy_methods_when_proxy_is_empty():
+    TelegramPlatformAdapter, mocks = _load_telegram_adapter_fresh()
+    builder = MagicMock()
+    builder.token.return_value = builder
+    builder.base_url.return_value = builder
+    builder.base_file_url.return_value = builder
+    builder.proxy.return_value = builder
+    builder.get_updates_proxy.return_value = builder
+    builder.build.return_value = MagicMock(
+        bot=MagicMock(base_url="https://api.telegram.org/bot")
+    )
+    mocks["telegram.ext"].ApplicationBuilder.return_value = builder
+
+    TelegramPlatformAdapter(
+        make_platform_config("telegram", telegram_proxy=""),
+        {},
+        asyncio.Queue(),
+    )
+
+    builder.proxy.assert_not_called()
+    builder.get_updates_proxy.assert_not_called()

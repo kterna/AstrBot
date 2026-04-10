@@ -441,6 +441,7 @@ CONFIG_METADATA_2 = {
                         "start_message": "Hello, I'm AstrBot!",
                         "telegram_api_base_url": "https://api.telegram.org/bot",
                         "telegram_file_base_url": "https://api.telegram.org/file/bot",
+                        "telegram_proxy": "",
                         "telegram_command_register": True,
                         "telegram_command_auto_refresh": True,
                         "telegram_command_register_interval": 300,
@@ -660,7 +661,12 @@ CONFIG_METADATA_2 = {
                     "telegram_token": {
                         "description": "Bot Token",
                         "type": "string",
-                        "hint": "如果你的网络环境为中国大陆，请在 `其他配置` 处设置代理或更改 api_base。",
+                        "hint": "如果你的网络环境为中国大陆，请在 `其他配置` 处设置代理、配置 `telegram_proxy` 或更改 api_base。",
+                    },
+                    "telegram_proxy": {
+                        "description": "Telegram 代理地址",
+                        "type": "string",
+                        "hint": "可选的代理地址：http://ip:port",
                     },
                     "mattermost_url": {
                         "description": "Mattermost URL",
